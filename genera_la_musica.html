@@ -1,0 +1,173 @@
+
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Generatore di Musica</title>
+<link rel="stylesheet" href="style_genera_musica.css">
+<link rel="icon" href="favicon.png" type="image/x-icon">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.35/Tone.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@tonejs/midi@2.0.27/build/Midi.min.js"></script>
+</head>
+<body>
+<h1>Generatore di Musica</h1>
+<div class="sezione-principale" >
+<form id="musicForm">
+<h2>Componi la tua melodia</h2>
+<label for="note">Note (es. C4 D4 E4):</label>
+<input type="text" id="note" required>
+<label for="durate">Durate (es. 0.5 1 0.5):</label>
+<input type="text" id="durate" required>
+<label for="tempo">Tempo (BPM):</label>
+<input type="number" id="tempo" required>
+<label for="strumento">Strumento:</label>
+<select id="strumento">
+<option value="synth">Synth</option>
+<option value="piano">Pianoforte</option>
+<option value="flute">Flauto</option>
+<option value="guitar">Chitarra</option>
+<option value="violin">Violino</option>
+<option value="trumpet">Tromba</option>
+</select>
+<button type="button" onclick="generaMusica()">Genera Musica</button>
+</form>
+</div>
+<div class="anteprima">
+<h2>Riproduci e scarica la tua creazione</h2>
+<div style="text-align: center;">
+<img src="foto_audio.png" style="height: 300px; width: auto;">
+</div>
+<div class="anteprima-pulsanti">
+<button onclick="riproduciMusica()">Riproduci</button>
+<button onclick="scaricaMIDI()">Scarica MIDI</button>
+</div>
+</div>
+<script>
+let sequenza = [];
+let synth;
+//Genera musica
+function generaMusica() {
+const noteInput = document.getElementById("note").value.trim();
+const durateInput = document.getElementById("durate").value.trim();
+const tempo = parseInt(document.getElementById("tempo").value);
+const strumento = document.getElementById("strumento").value;
+//Controllo input
+if (!noteInput || !durateInput || isNaN(tempo) || tempo <= 0) {
+alert("Inserisci dati validi!");
+return;
+}
+const noteArray = noteInput.split(" ");
+const durateArray = durateInput.split(" ").map(Number);
+//Controllo lunghezza durate e note
+if (noteArray.length !== durateArray.length) {
+alert("Il numero di note e durate deve essere uguale!");
+return;
+}
+//Controllo note
+for (let i = 0; i < noteArray.length; i++) {
+let nota = noteArray[i];
+let primaLettera = nota[0];
+if (primaLettera != 'A' && primaLettera != 'B' && primaLettera != 'C' && primaLettera !=
+'D' && primaLettera != 'E' && primaLettera != 'F' && primaLettera != 'G' &&
+primaLettera != 'a' && primaLettera != 'b' && primaLettera != 'c' && primaLettera != 'd'
+&& primaLettera != 'e' && primaLettera != 'f' && primaLettera != 'g') {
+alert("Nota non valida: " + nota);
+return;
+}
+}
+// Controllo durate
+for (let i = 0; i < durateArray.length; i++) {
+let durata = durateArray[i];
+if (isNaN(durata) || durata <= 0) {
+alert("Durata non valida " );
+return;
+}
+}
+Tone.Transport.bpm.value = tempo;
+sequenza = noteArray.map((n, i) => [n, durateArray[i]]);
+// Selezione e inizializzazione dello strumento
+if (synth) synth.dispose();
+switch (strumento) {
+case "piano":
+synth = new Tone.Sampler({
+urls: { "C4": "https://tonejs.github.io/audio/salamander/C4.mp3" },
+release: 1,
+}).toDestination();
+break;
+case "flute":
+synth = new Tone.PolySynth(Tone.Synth, {
+oscillator: { type: "sine" },
+envelope: { attack: 0.3, decay: 0.2, sustain: 0.7, release: 0.2 }
+}).toDestination();
+break;
+case "guitar":
+synth = new Tone.PolySynth(Tone.Synth, {
+oscillator: { type: "sawtooth" },
+envelope: { attack: 0.01, decay: 0.5, sustain: 0.1, release: 0.3 }
+}).toDestination();
+break;
+case "violin":
+synth = new Tone.PolySynth(Tone.Synth, {
+oscillator: { type: "sine" },
+envelope: { attack: 0.2, decay: 0.3, sustain: 0.5, release: 0.4 }
+}).toDestination();
+break;
+case "trumpet":
+synth = new Tone.PolySynth(Tone.Synth, {
+oscillator: { type: "square" },
+envelope: { attack: 0.01, decay: 0.3, sustain: 0.5, release: 0.2 }
+}).toDestination();
+break;
+default:
+synth = new Tone.PolySynth(Tone.Synth).toDestination();
+}
+alert("Musica generata! Premi 'Riproduci' per ascoltarla.");
+}
+//Riproduci la musica
+function riproduciMusica() {
+if (sequenza.length === 0) {
+alert("Genera prima la musica!");
+return;
+}
+let currentTime = Tone.now();
+for (let i = 0; i < sequenza.length; i++) {
+let nota = sequenza[i][0];
+let durata = sequenza[i][1];
+synth.triggerAttackRelease(nota, durata, currentTime);
+currentTime += durata;
+}
+}
+//Scaricamento file
+function scaricaMIDI() {
+if (sequenza.length === 0) {
+alert("Genera prima la musica!");
+return;
+}
+const midi = new Midi();
+const track = midi.addTrack();
+let tempo = parseInt(document.getElementById("tempo").value);
+midi.header.setTempo(tempo);
+let currentTime = 0;
+sequenza.forEach(([nota, durata]) => {
+track.addNote({
+name: nota,
+time: currentTime,
+duration: durata
+});
+currentTime += durata;
+});
+const bytes = midi.toArray();
+const blob = new Blob([bytes], { type: "audio/midi" });
+const url = URL.createObjectURL(blob);
+let a = document.createElement("a");
+a.href = url;
+a.download = "musica_generata.mid";
+document.body.appendChild(a);
+a.click();
+document.body.removeChild(a);
+URL.revokeObjectURL(url);
+}
+</script>
+</body>
+</html>
